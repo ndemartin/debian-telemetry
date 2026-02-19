@@ -1,6 +1,29 @@
 import time
 import psutil
+import socket
 from datetime import datetime
+
+def get_network_status():
+  stats = psutil.net_if_stats()
+  io = psutil.net_io_counters()
+
+  #Just doing the main interface first
+  active_interfaces = [
+    iface for iface, data in stats.items() if data.isup
+  ]
+
+  try:
+    hostname = socket.gethostname()
+    ip_address = socket.gethostbyname(hostname)
+  except Exception:
+    ip_address = None
+
+  return {
+    "interfaces_up": active_interfaces, 
+    "ip_address": ip_address,
+    "bytes_sent": io.bytes_sent,
+    "bytes_recv": io.bytes_recv
+  }
 
 def get_metrics():
   """
@@ -14,13 +37,15 @@ def get_metrics():
   cpu_percent = psutil.cpu_percent(interval=1)
   memory_percent = psutil.virtual_memory().percent
   battery = psutil.sensors_battery()
-  
+  network = get_network_status() 
+
   if battery is not None:
     plugged = battery.power_plugged
-    battery_status = f"{battery.percent}% {'(Plugged In)' if plugged else '(On Battery)'}"
+    battery_percent = battery.percent
   
   else:
-    battery_status = "No battery info"
+    battery_percent = None
+    plugged = None
 
   timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -28,5 +53,7 @@ def get_metrics():
     "timestamp": timestamp,
     "cpu": cpu_percent,
     "memory": memory_percent,
-    "battery": battery_status
+    "battery": battery_percent,
+    "plugged": plugged,
+    "network": network
   }
